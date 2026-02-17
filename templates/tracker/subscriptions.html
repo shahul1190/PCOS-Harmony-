@@ -1,0 +1,64 @@
+{% extends 'base.html' %}
+{% block title %}Subscriptions{% endblock %}
+
+{% block content %}
+<div class="container fade-in">
+    <h2 class="mb-4 text-center">Manage Your Health Plans</h2>
+    <p class="text-center text-muted">Choose the plan that fits your journey best.</p>
+
+    <div class="row justify-content-center">
+        <!-- Show Free Plan only if user is NOT premium -->
+        {% if not user.subscription.plan == "premium" %}
+        <div class="col-md-4">
+            <div class="card card-hover mb-4">
+                <div class="card-header bg-light text-dark text-center">
+                    <i class="fa-solid fa-leaf"></i> Free Plan
+                </div>
+                <div class="card-body text-center">
+                    <h4 class="card-title">Basic Access</h4>
+                    <p class="card-text">
+                        • Log daily symptoms<br>
+                        • Track cycles<br>
+                        • View charts & insights
+                    </p>
+                    <button class="btn btn-outline-secondary" disabled>Current Plan</button>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- Premium Plan -->
+        <div class="col-md-4">
+            <div class="card card-hover mb-4 border-warning">
+                <div class="card-header bg-warning text-dark text-center">
+                    <i class="fa-solid fa-crown"></i> Premium Plan
+                </div>
+                <div class="card-body text-center">
+                    <h4 class="card-title">Personalized Coaching</h4>
+                    <p class="card-text">
+                        • All Free features<br>
+                        • AI health recommendations<br>
+                        • Appointment scheduling<br>
+                        • Badges & streak rewards<br>
+                        • Priority support
+                    </p>
+                    {% if user.subscription.plan == "premium" %}
+                        <!-- Already Premium -->
+                        <button class="btn btn-success" disabled>
+                            <i class="fa-solid fa-check"></i> Current Plan
+                        </button>
+                    {% else %}
+                        <!-- Apply for Premium -->
+                        <a href="{% url 'upgrade_premium' %}" class="btn btn-warning text-dark">
+                            <i class="fa-solid fa-arrow-up"></i> Apply for Premium
+                        </a>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+
+

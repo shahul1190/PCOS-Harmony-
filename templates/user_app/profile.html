@@ -1,0 +1,307 @@
+{% extends 'base.html' %}
+{% block title %}Profile{% endblock %}
+
+{% block content %}
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+
+<style>
+  .profile-card { max-width: 980px; margin: 0 auto; }
+  .avatar {
+    width: 110px; height: 110px; border-radius: 14px;
+    object-fit: cover; border: 3px solid rgba(255,255,255,0.06);
+    box-shadow: 0 8px 20px rgba(2,6,23,0.08);
+  }
+  .avatar-placeholder {
+    width: 110px; height: 110px; display:flex; align-items:center; justify-content:center;
+    border-radius: 14px; background: linear-gradient(135deg,#e9f0ff,#f7f9fc);
+    color:#0d6efd; font-size:36px; font-weight:700;
+  }
+  .stat-pill { min-width: 110px; }
+  .muted-small { color: var(--bs-muted); font-size: .9rem; }
+  .card-hover { transition: transform .22s ease, box-shadow .22s ease; }
+  .card-hover:hover { transform: translateY(-6px); box-shadow: 0 18px 40px rgba(2,6,23,0.06); }
+  .copy-btn { cursor: pointer; }
+  .notes-pre { white-space: pre-wrap; }
+  .skeleton { background: linear-gradient(90deg,#f0f0f0,#f7f7f7,#f0f0f0); background-size: 200% 100%; animation: shimmer 1.2s linear infinite; border-radius: 6px; }
+  @keyframes shimmer { 0% { background-position: 200% 0 } 100% { background-position: -200% 0 } }
+</style>
+
+<div class="profile-card py-4">
+  <div class="card card-hover shadow-sm">
+    <div class="card-body">
+      <div class="d-flex gap-4 align-items-start">
+        <!-- Avatar + actions -->
+        <div class="text-center">
+          {% if user.profile.avatar_url %}
+            <img id="avatarImg" src="{{ user.profile.avatar_url }}" alt="avatar" class="avatar mb-2">
+          {% else %}
+            <div id="avatarPlaceholder" class="avatar-placeholder mb-2">{{ user.first_name|default:user.username|slice:":1"|upper }}</div>
+          {% endif %}
+
+          <div class="d-grid gap-2">
+            <label class="btn btn-outline-primary btn-sm mb-0" for="avatarInput">
+              <i class="fa-solid fa-upload me-1"></i> Upload
+            </label>
+            <input id="avatarInput" type="file" accept="image/*" class="d-none">
+            <button id="editProfileBtn" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#editProfileModal">
+              <i class="fa-solid fa-pen-to-square me-1"></i> Edit Profile
+            </button>
+          </div>
+        </div>
+
+        <!-- Main info -->
+        <div class="flex-grow-1">
+          <div class="d-flex justify-content-between align-items-start">
+            <div>
+              <h4 class="mb-1">{{ user.get_full_name|default:user.username }}</h4>
+              <div class="muted-small mb-2">@{{ user.username }} • Joined {{ user.date_joined|date:"M Y" }}</div>
+
+              <div class="mb-2">
+                <span class="badge bg-info text-dark me-2"><i class="fa-solid fa-venus me-1"></i> {{ pcos_type|default:"Not set" }}</span>
+                <span class="badge bg-light text-dark"><i class="fa-solid fa-bullseye me-1"></i> {{ primary_goal|default:"—" }}</span>
+              </div>
+
+              <p class="notes-pre mb-0">{{ user.profile.bio|default:"No bio yet. Add a short note about yourself." }}</p>
+            </div>
+
+            <div class="text-end">
+              <div class="mb-2">
+                <button id="shareReferral" class="btn btn-outline-success btn-sm copy-btn" data-referral="{{ referral_code|default:'' }}" title="Copy referral code">
+                  <i class="fa-solid fa-code-branch me-1"></i> <span id="referralLabel">{{ referral_code|default:"No code" }}</span>
+                </button>
+              </div>
+
+              <div class="small-muted">Member</div>
+              <div class="small-muted">{{ user.email }}</div>
+            </div>
+          </div>
+
+          <hr>
+
+          <!-- Stats + chart -->
+          <div class="row g-3 align-items-center">
+            <div class="col-md-4">
+              <div class="d-flex gap-2">
+                <div class="stat-pill card p-2 text-center">
+                  <div class="h5 mb-0">{{ stats.total_logs|default:0 }}</div>
+                  <div class="muted-small">Logs</div>
+                </div>
+                <div class="stat-pill card p-2 text-center">
+                  <div class="h5 mb-0">{{ stats.avg_severity|default:0 }}</div>
+                  <div class="muted-small">Avg Severity</div>
+                </div>
+                <div class="stat-pill card p-2 text-center">
+                  <div class="h5 mb-0">{{ stats.avg_sleep|default:"-" }}</div>
+                  <div class="muted-small">Avg Sleep</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="col-md-8">
+              <div class="card p-2">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                  <div class="muted-small">Activity (last 30 days)</div>
+                  <div class="muted-small small">Severity vs Energy</div>
+                </div>
+                <div style="height:120px;">
+                  <canvas id="profileActivityChart" style="max-height:120px;"></canvas>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Recent activity -->
+          <div class="mt-3">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+              <h6 class="mb-0">Recent Activity</h6>
+              <a href="{% url 'log_daily' %}" class="small-muted">View all</a>
+            </div>
+
+            <ul class="list-group list-group-flush">
+              {% for item in recent_activity|slice:":5" %}
+                <li class="list-group-item d-flex justify-content-between align-items-start">
+                  <div>
+                    <div class="fw-semibold">{{ item.date }}</div>
+                    <div class="muted-small">{{ item.summary }}</div>
+                  </div>
+                  <div class="text-end small-muted">
+                    <div>{{ item.severity }} / {{ item.energy_level }}</div>
+                    <div>{{ item.sleep_hours|default:"-" }} hrs</div>
+                  </div>
+                </li>
+              {% empty %}
+                <li class="list-group-item text-muted">No recent activity</li>
+              {% endfor %}
+            </ul>
+          </div>
+
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Edit Profile Modal -->
+<div class="modal fade" id="editProfileModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <form id="editProfileForm" class="modal-content" method="post" action="" enctype="multipart/form-data" novalidate>
+      {% csrf_token %}
+      <div class="modal-header">
+        <h5 class="modal-title"><i class="fa-solid fa-pen-to-square me-2"></i> Edit Profile</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+
+      <div class="modal-body">
+        <div class="mb-3">
+          <label for="fullName" class="form-label">Full name</label>
+          <input id="fullName" name="full_name" type="text" class="form-control" value="{{ user.get_full_name }}" required>
+          <div class="invalid-feedback">Please enter your name.</div>
+        </div>
+
+        <div class="mb-3">
+          <label for="pcosType" class="form-label">PCOS Type</label>
+          <select id="pcosType" name="pcos_type" class="form-select">
+            <option value="">Select type</option>
+            <option value="insulin_resistant" {% if pcos_type == 'insulin_resistant' %}selected{% endif %}>Insulin resistant</option>
+            <option value="inflammatory" {% if pcos_type == 'inflammatory' %}selected{% endif %}>Inflammatory</option>
+            <option value="post_pill" {% if pcos_type == 'post_pill' %}selected{% endif %}>Post-pill</option>
+            <option value="hidden" {% if pcos_type == 'hidden' %}selected{% endif %}>Hidden</option>
+          </select>
+        </div>
+
+        <div class="mb-3">
+          <label for="primaryGoal" class="form-label">Primary goal</label>
+          <input id="primaryGoal" name="primary_goal" type="text" class="form-control" value="{{ primary_goal }}">
+        </div>
+
+        <div class="mb-3">
+          <label for="bio" class="form-label">Bio</label>
+          <textarea id="bio" name="bio" class="form-control" rows="3">{{ user.profile.bio }}</textarea>
+        </div>
+
+        <div class="mb-3">
+          <label for="avatarUpload" class="form-label">Change avatar</label>
+          <input id="avatarUpload" name="avatar" type="file" accept="image/*" class="form-control">
+          <div class="form-text">PNG, JPG, or GIF. Max 2MB.</div>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button id="saveProfileBtn" type="submit" class="btn btn-primary">Save changes</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+(function () {
+  // Avatar preview (client-side)
+  const avatarInput = document.getElementById('avatarInput');
+  const avatarUpload = document.getElementById('avatarUpload');
+  const avatarImg = document.getElementById('avatarImg');
+  const avatarPlaceholder = document.getElementById('avatarPlaceholder');
+
+  function previewFile(file, targetImg, placeholderEl) {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = function (e) {
+      if (targetImg) {
+        targetImg.src = e.target.result;
+        targetImg.style.display = '';
+      }
+      if (placeholderEl) placeholderEl.style.display = 'none';
+    };
+    reader.readAsDataURL(file);
+  }
+
+  avatarInput?.addEventListener('change', function (e) {
+    const f = e.target.files[0];
+    if (!f) return;
+    previewFile(f, avatarImg, avatarPlaceholder);
+    // Optionally auto-submit avatar via AJAX here
+  });
+
+  avatarUpload?.addEventListener('change', function (e) {
+    const f = e.target.files[0];
+    if (!f) return;
+    // Show preview in modal (if desired)
+    // For now, no preview target inside modal; rely on server after submit
+  });
+
+  // Copy referral code
+  const shareBtn = document.getElementById('shareReferral');
+  shareBtn?.addEventListener('click', function () {
+    const code = this.getAttribute('data-referral') || '';
+    if (!code) {
+      navigator.clipboard?.writeText('')?.then(()=> {
+        alert('No referral code available.');
+      });
+      return;
+    }
+    navigator.clipboard.writeText(code).then(() => {
+      const original = this.innerHTML;
+      this.innerHTML = '<i class="fa-solid fa-check me-1"></i> Copied';
+      setTimeout(() => { this.innerHTML = original; }, 1500);
+    }).catch(() => {
+      alert('Copy failed. Please copy manually: ' + code);
+    });
+  });
+
+  // Client-side form validation for edit modal
+  const editForm = document.getElementById('editProfileForm');
+  editForm?.addEventListener('submit', function (e) {
+    if (!editForm.checkValidity()) {
+      e.preventDefault();
+      e.stopPropagation();
+      editForm.classList.add('was-validated');
+      return;
+    }
+    // Let the form submit normally to server. Optionally, you can intercept and send via fetch/AJAX.
+  });
+
+  // Activity chart
+  const ctx = document.getElementById('profileActivityChart')?.getContext('2d');
+  if (ctx) {
+    // Data passed from server: stats.activity_dates, stats.activity_severity, stats.activity_energy
+    const labels = {{ stats.activity_dates|default:"[]"|safe }};
+    const severity = {{ stats.activity_severity|default:"[]"|safe }};
+    const energy = {{ stats.activity_energy|default:"[]"|safe }};
+
+    const grad1 = ctx.createLinearGradient(0,0,0,120);
+    grad1.addColorStop(0, 'rgba(255,99,132,0.28)');
+    grad1.addColorStop(1, 'rgba(255,99,132,0.02)');
+
+    const grad2 = ctx.createLinearGradient(0,0,0,120);
+    grad2.addColorStop(0, 'rgba(54,162,235,0.28)');
+    grad2.addColorStop(1, 'rgba(54,162,235,0.02)');
+
+    new Chart(ctx, {
+      type: 'line',
+      data: {
+        labels: labels,
+        datasets: [
+          { label: 'Severity', data: severity, borderColor: 'rgba(255,99,132,1)', backgroundColor: grad1, tension: 0.36, pointRadius: 2, fill: true },
+          { label: 'Energy', data: energy, borderColor: 'rgba(54,162,235,1)', backgroundColor: grad2, tension: 0.36, pointRadius: 2, fill: true }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        interaction: { mode: 'index', intersect: false },
+        plugins: { legend: { display: false } },
+        scales: { x: { display: false }, y: { beginAtZero: true, suggestedMax: 10 } }
+      }
+    });
+  }
+
+  // Small progressive enhancement: show toast on successful save (server can set messages)
+  // No extra code needed; base.html already renders Django messages as toasts.
+
+})();
+</script>
+{% endblock %}
+
+

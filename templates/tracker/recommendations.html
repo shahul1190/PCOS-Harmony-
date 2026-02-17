@@ -1,0 +1,118 @@
+{% extends 'base.html' %}
+{% block title %}Recommendations{% endblock %}
+{% block content %}
+<div class="container fade-in">
+  <h2 class="mb-4 text-center text-gradient">✨ AI Health Recommendations ✨</h2>
+
+  <!-- Filter Buttons -->
+  <div class="text-center mb-4">
+    <button class="btn btn-outline-primary me-2 filter-btn" data-category="all">All</button>
+    <button class="btn btn-outline-success me-2 filter-btn" data-category="diet">Diet</button>
+    <button class="btn btn-outline-warning me-2 filter-btn" data-category="exercise">Exercise</button>
+    <button class="btn btn-outline-info me-2 filter-btn" data-category="sleep">Sleep</button>
+    <button class="btn btn-outline-danger me-2 filter-btn" data-category="stress">Stress</button>
+    <button class="btn btn-outline-secondary filter-btn" data-category="general">General</button>
+  </div>
+
+  {% if recommendations %}
+    <div class="accordion" id="recommendationsAccordion">
+      {% for rec in recommendations %}
+        <div class="accordion-item mb-3 recommendation-card" data-category="{{ rec.category }}">
+          <h2 class="accordion-header" id="heading{{ forloop.counter }}">
+            <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse"
+                    data-bs-target="#collapse{{ forloop.counter }}" aria-expanded="false"
+                    aria-controls="collapse{{ forloop.counter }}">
+              {% if rec.category == "diet" %}
+                <i class="fa-solid fa-apple-whole text-success me-2"></i>
+              {% elif rec.category == "exercise" %}
+                <i class="fa-solid fa-dumbbell text-warning me-2"></i>
+              {% elif rec.category == "sleep" %}
+                <i class="fa-solid fa-bed text-info me-2"></i>
+              {% elif rec.category == "stress" %}
+                <i class="fa-solid fa-spa text-danger me-2"></i>
+              {% else %}
+                <i class="fa-solid fa-lightbulb text-secondary me-2"></i>
+              {% endif %}
+              {{ rec.category|title }} — {{ rec.date }}
+              <span class="badge bg-secondary ms-2">AI Suggestion</span>
+            </button>
+          </h2>
+          <div id="collapse{{ forloop.counter }}" class="accordion-collapse collapse"
+               aria-labelledby="heading{{ forloop.counter }}" data-bs-parent="#recommendationsAccordion">
+            <div class="accordion-body">
+              <p>{{ rec.suggestion }}</p>
+              <small class="text-muted">Generated on {{ rec.created_at }}</small>
+            </div>
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  {% else %}
+    <p class="text-center text-muted">No recommendations yet. Log your symptoms to get insights!</p>
+  {% endif %}
+</div>
+
+<!-- CSS Animations -->
+<style>
+  .fade-in { animation: fadeInUp 0.8s ease; }
+  @keyframes fadeInUp {
+    from { opacity: 0; transform: translateY(20px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .recommendation-card {
+    transition: transform 0.3s ease, box-shadow 0.3s ease;
+    border-radius: 8px;
+  }
+  .recommendation-card:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 8px 20px rgba(0,0,0,0.15);
+  }
+  .border-success {
+    border: 2px solid #28a745 !important;
+    animation: pulseBorder 1.5s infinite;
+  }
+  @keyframes pulseBorder {
+    0% { box-shadow: 0 0 5px #28a745; }
+    50% { box-shadow: 0 0 15px #28a745; }
+    100% { box-shadow: 0 0 5px #28a745; }
+  }
+  .text-gradient {
+    background: linear-gradient(90deg, #007bff, #28a745, #ffc107, #17a2b8, #dc3545);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    font-weight: bold;
+  }
+</style>
+
+<!-- JavaScript for Filtering -->
+<script>
+  document.addEventListener("DOMContentLoaded", function() {
+    const filterButtons = document.querySelectorAll(".filter-btn");
+    const cards = document.querySelectorAll(".recommendation-card");
+
+    filterButtons.forEach(btn => {
+      btn.addEventListener("click", () => {
+        const category = btn.getAttribute("data-category");
+        cards.forEach(card => {
+          if (category === "all" || card.getAttribute("data-category") === category) {
+            card.style.display = "block";
+            card.classList.add("fade-in");
+          } else {
+            card.style.display = "none";
+          }
+        });
+      });
+    });
+
+    // Highlight the most recent recommendation
+    if (cards.length > 0) {
+      cards[0].classList.add("border-success");
+    }
+  });
+</script>
+{% endblock %}
+
+
+
+
+

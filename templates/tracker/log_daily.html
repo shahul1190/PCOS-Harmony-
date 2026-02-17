@@ -1,0 +1,388 @@
+{# templates/daily_log/add.html #}
+{% extends 'base.html' %}
+{% block title %}Daily Log{% endblock %}
+
+{% block content %}
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+
+<style>
+  /* Custom styles for the Daily Log page */
+  .card-hover { transition: transform .12s ease, box-shadow .12s ease; }
+  .card-hover:hover { transform: translateY(-4px); box-shadow: 0 8px 24px rgba(0,0,0,.08); }
+  .form-label strong { font-weight: 600; }
+  .small-muted { color: #6c757d; font-size: .9rem; }
+  .chart-card { height: 260px; }
+  .badge-inline { display: inline-flex; gap: .5rem; align-items: center; }
+  .invalid-feedback.d-block { display: block; }
+</style>
+
+<div class="container py-4">
+  <div class="row g-4">
+    <div class="col-lg-7">
+      <div class="card card-hover shadow-sm">
+        <div class="card-header bg-primary text-white">
+          <i class="fa-solid fa-pen-to-square"></i> Add Daily Log
+        </div>
+
+        <div class="card-body">
+          <form id="daily-log-form" method="post" class="needs-validation" novalidate>
+            {% csrf_token %}
+
+            <div class="mb-3">
+              <label for="id_date" class="form-label"><strong>Date</strong></label>
+              <input id="id_date" name="date" type="date" class="form-control" required>
+              <div class="invalid-feedback">Please choose a date</div>
+            </div>
+
+            <div class="mb-3">
+              <label for="id_symptoms" class="form-label"><strong>Symptoms</strong></label>
+              <select id="id_symptoms" name="symptoms" class="form-select" required>
+                <option value="">Select symptoms</option>
+                <option value="none">None</option>
+                <option value="bloating">Bloating</option>
+                <option value="cramps">Cramps</option>
+                <option value="headache">Headache</option>
+                <option value="fatigue">Fatigue</option>
+                <option value="nausea">Nausea</option>
+                <option value="mood_swings">Mood swings</option>
+              </select>
+              <div class="form-text">Choose one option from the list</div>
+              <div class="invalid-feedback">Please select a symptom</div>
+            </div>
+
+            <div class="row g-3">
+              <div class="col-md-4">
+                <label for="id_severity" class="form-label"><strong>Severity</strong></label>
+                <input id="id_severity" name="severity" type="range" class="form-range" min="0" max="10" step="1" value="0" aria-label="Severity slider">
+                <div class="d-flex justify-content-between small-muted">
+                  <span>0</span><span>5</span><span>10</span>
+                </div>
+                <div class="form-text">0 low — 10 high</div>
+                <div class="invalid-feedback d-block" id="severity-feedback" style="display:none">Enter severity between 0 and 10</div>
+              </div>
+
+              <div class="col-md-4">
+                <label for="id_energy_level" class="form-label"><strong>Energy Level</strong></label>
+                <input id="id_energy_level" name="energy_level" type="number" class="form-control" min="0" max="10" step="1" value="5" required>
+                <div class="form-text">0 low — 10 high</div>
+                <div class="invalid-feedback">Enter an energy level between 0 and 10</div>
+              </div>
+
+              <div class="col-md-4">
+                <label for="id_sleep_hours" class="form-label"><strong>Sleep Hours</strong></label>
+                <input id="id_sleep_hours" name="sleep_hours" type="number" class="form-control" min="0" step="0.25" placeholder="e.g., 7.5">
+                <div class="form-text">Total sleep hours last night</div>
+              </div>
+            </div>
+
+            <div class="mb-3 mt-3">
+              <label for="id_notes" class="form-label"><strong>Notes</strong></label>
+              <textarea id="id_notes" name="notes" class="form-control" rows="5" placeholder="Medication, triggers, context"></textarea>
+            </div>
+
+            <div class="d-flex gap-2 align-items-center">
+              <button id="save-btn" type="submit" class="btn btn-success">
+                <i class="fa-solid fa-check"></i> Save
+              </button>
+
+              <button id="preview-btn" type="button" class="btn btn-outline-secondary">
+                <i class="fa-solid fa-eye"></i> Preview
+              </button>
+
+              <button id="clear-draft-btn" type="button" class="btn btn-outline-danger">
+                <i class="fa-solid fa-trash"></i> Clear Draft
+              </button>
+
+              <div class="ms-auto small-muted">
+                Draft: <span id="draft-status">Not saved</span>
+              </div>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <!-- Preview modal -->
+      <div class="modal fade" id="previewModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-scrollable">
+          <div class="modal-content">
+            <div class="modal-header">
+              <h5 class="modal-title">Preview</h5>
+              <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body" id="preview-body"></div>
+            <div class="modal-footer">
+              <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <div class="col-lg-5">
+      <div class="card shadow-sm mb-4">
+        <div class="card-header">
+          <strong>Recent Entries</strong>
+        </div>
+        <div class="card-body">
+          <div id="recent-list" class="list-group mb-3">
+            <div class="text-muted small">No entries yet</div>
+          </div>
+
+          <div class="card chart-card p-3">
+            <canvas id="trendChart" aria-label="Trend chart"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <div class="card shadow-sm">
+        <div class="card-header">
+          <strong>Tips</strong>
+        </div>
+        <div class="card-body small">
+          <ul class="mb-0">
+            <li>Symptoms are fixed options to keep data consistent</li>
+            <li>Use the slider for quick severity input</li>
+            <li>Autosave stores drafts locally every 5 seconds</li>
+            <li>Keyboard: <kbd>Ctrl</kbd> + <kbd>S</kbd> save, <kbd>Ctrl</kbd> + <kbd>P</kbd> preview</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  const STORAGE_DRAFT = 'daily_log_draft_v1';
+  const STORAGE_ENTRIES = 'daily_log_entries_v1';
+  const form = document.getElementById('daily-log-form');
+  const draftStatus = document.getElementById('draft-status');
+  const previewBtn = document.getElementById('preview-btn');
+  const clearBtn = document.getElementById('clear-draft-btn');
+  const previewModalEl = document.getElementById('previewModal');
+  const previewModal = new bootstrap.Modal(previewModalEl);
+  const previewBody = document.getElementById('preview-body');
+  const recentList = document.getElementById('recent-list');
+  const severityInput = document.getElementById('id_severity');
+  const trendCtx = document.getElementById('trendChart').getContext('2d');
+
+  // Chart.js instance
+  let trendChart = new Chart(trendCtx, {
+    type: 'line',
+    data: { labels: [], datasets: [
+      { label: 'Severity', data: [], borderColor: '#dc3545', backgroundColor: 'rgba(220,53,69,0.08)', tension: 0.3, fill: true },
+      { label: 'Energy', data: [], borderColor: '#0d6efd', backgroundColor: 'rgba(13,110,253,0.06)', tension: 0.3, fill: true },
+      { label: 'Sleep Hours', data: [], borderColor: '#198754', backgroundColor: 'rgba(25,135,84,0.06)', tension: 0.3, fill: true }
+    ]},
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      scales: { y: { beginAtZero: true } },
+      plugins: { legend: { position: 'bottom' } }
+    }
+  });
+
+  // Read form values
+  function readForm() {
+    return {
+      date: document.getElementById('id_date').value,
+      symptoms: document.getElementById('id_symptoms').value,
+      severity: Number(document.getElementById('id_severity').value || 0),
+      energy_level: Number(document.getElementById('id_energy_level').value || 0),
+      sleep_hours: Number(document.getElementById('id_sleep_hours').value || 0),
+      notes: document.getElementById('id_notes').value || ''
+    };
+  }
+
+  // Populate form from object
+  function populateForm(data) {
+    if (!data) return;
+    if (data.date) document.getElementById('id_date').value = data.date;
+    if (data.symptoms) document.getElementById('id_symptoms').value = data.symptoms;
+    if (typeof data.severity !== 'undefined') document.getElementById('id_severity').value = data.severity;
+    if (typeof data.energy_level !== 'undefined') document.getElementById('id_energy_level').value = data.energy_level;
+    if (typeof data.sleep_hours !== 'undefined') document.getElementById('id_sleep_hours').value = data.sleep_hours;
+    if (data.notes) document.getElementById('id_notes').value = data.notes;
+  }
+
+  // Load draft on start
+  try {
+    const draft = localStorage.getItem(STORAGE_DRAFT);
+    if (draft) {
+      populateForm(JSON.parse(draft));
+      draftStatus.textContent = 'Loaded draft';
+    } else {
+      draftStatus.textContent = 'No draft';
+    }
+  } catch (e) {
+    console.warn('Load draft failed', e);
+  }
+
+  // Load recent entries and render list and chart
+  function loadEntries() {
+    try {
+      const raw = localStorage.getItem(STORAGE_ENTRIES);
+      const entries = raw ? JSON.parse(raw) : [];
+      renderRecent(entries);
+      updateChart(entries);
+    } catch (e) {
+      console.warn('Load entries failed', e);
+    }
+  }
+
+  function renderRecent(entries) {
+    recentList.innerHTML = '';
+    if (!entries.length) {
+      recentList.innerHTML = '<div class="text-muted small">No entries yet</div>';
+      return;
+    }
+    entries.slice().reverse().forEach(entry => {
+      const item = document.createElement('div');
+      item.className = 'list-group-item';
+      item.innerHTML = `
+        <div class="d-flex w-100 justify-content-between">
+          <div><strong>${entry.date}</strong> <span class="small-muted">• ${entry.symptoms}</span></div>
+          <div class="badge bg-light text-dark">${entry.severity} / ${entry.energy_level}</div>
+        </div>
+        <div class="small text-muted">${entry.sleep_hours || '-'} hrs</div>
+        <div class="mt-2">${escapeHtml(entry.notes || '')}</div>
+      `;
+      recentList.appendChild(item);
+    });
+  }
+
+  function updateChart(entries) {
+    const sorted = (entries || []).slice().sort((a,b) => new Date(a.date) - new Date(b.date));
+    const labels = sorted.map(e => e.date);
+    const severityData = sorted.map(e => e.severity);
+    const energyData = sorted.map(e => e.energy_level);
+    const sleepData = sorted.map(e => e.sleep_hours);
+    trendChart.data.labels = labels;
+    trendChart.data.datasets[0].data = severityData;
+    trendChart.data.datasets[1].data = energyData;
+    trendChart.data.datasets[2].data = sleepData;
+    trendChart.update();
+  }
+
+  // Autosave draft every 5 seconds
+  setInterval(() => {
+    try {
+      const data = readForm();
+      localStorage.setItem(STORAGE_DRAFT, JSON.stringify(data));
+      draftStatus.textContent = 'Saved ' + new Date().toLocaleTimeString();
+    } catch (e) {
+      console.warn('Autosave failed', e);
+      draftStatus.textContent = 'Save error';
+    }
+  }, 5000);
+
+  // Clear draft
+  clearBtn.addEventListener('click', () => {
+    if (!confirm('Clear local draft? This cannot be undone.')) return;
+    localStorage.removeItem(STORAGE_DRAFT);
+    form.reset();
+    draftStatus.textContent = 'Draft cleared';
+  });
+
+  // Preview
+  previewBtn.addEventListener('click', () => {
+    const d = readForm();
+    previewBody.innerHTML = `
+      <dl class="row">
+        <dt class="col-sm-4"><strong>Date</strong></dt><dd class="col-sm-8">${escapeHtml(d.date || '-')}</dd>
+        <dt class="col-sm-4"><strong>Symptoms</strong></dt><dd class="col-sm-8">${escapeHtml(d.symptoms || '-')}</dd>
+        <dt class="col-sm-4"><strong>Severity</strong></dt><dd class="col-sm-8">${d.severity}</dd>
+        <dt class="col-sm-4"><strong>Energy Level</strong></dt><dd class="col-sm-8">${d.energy_level}</dd>
+        <dt class="col-sm-4"><strong>Sleep Hours</strong></dt><dd class="col-sm-8">${d.sleep_hours || '-'}</dd>
+        <dt class="col-sm-4"><strong>Notes</strong></dt><dd class="col-sm-8">${escapeHtml(d.notes || '-').replace(/\n/g, '<br>')}</dd>
+      </dl>`;
+    previewModal.show();
+  });
+
+  // Keyboard shortcuts
+  window.addEventListener('keydown', function (e) {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+      e.preventDefault();
+      form.requestSubmit?.() || form.submit();
+    }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'p') {
+      e.preventDefault();
+      previewBtn.click();
+    }
+  });
+
+  // Form submit handler
+  form.addEventListener('submit', function (e) {
+    // client-side validation
+    if (!form.checkValidity()) {
+      e.preventDefault();
+      e.stopPropagation();
+      form.classList.add('was-validated');
+      draftStatus.textContent = 'Validation errors';
+      return;
+    }
+
+    // If you want to submit to server normally, allow default submit to proceed.
+    // For demo: intercept and save locally as an "entry" then clear draft and show success
+    e.preventDefault();
+
+    const entry = readForm();
+    if (!entry.date) {
+      alert('Date is required');
+      return;
+    }
+
+    try {
+      const raw = localStorage.getItem(STORAGE_ENTRIES);
+      const entries = raw ? JSON.parse(raw) : [];
+      // replace existing entry for same date
+      const idx = entries.findIndex(en => en.date === entry.date);
+      if (idx >= 0) entries[idx] = entry; else entries.push(entry);
+      localStorage.setItem(STORAGE_ENTRIES, JSON.stringify(entries));
+      localStorage.removeItem(STORAGE_DRAFT);
+      draftStatus.textContent = 'Saved to local entries';
+      form.reset();
+      loadEntries();
+      // show a quick bootstrap toast-like feedback using alert
+      const alertEl = document.createElement('div');
+      alertEl.className = 'alert alert-success alert-dismissible fade show mt-3';
+      alertEl.role = 'alert';
+      alertEl.innerHTML = 'Daily log saved locally. <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>';
+      document.querySelector('.card-body').prepend(alertEl);
+    } catch (err) {
+      console.error(err);
+      alert('Save failed');
+    }
+  });
+
+  // Utility: escape HTML
+  function escapeHtml(str) {
+    if (!str) return '';
+    return str.replace(/[&<>"']/g, function (m) {
+      return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[m];
+    });
+  }
+
+  // Initialize
+  loadEntries();
+
+})();
+</script>
+{% endblock %}
+
+
+
+
+
+
+
+
+
+
+
+
+
+

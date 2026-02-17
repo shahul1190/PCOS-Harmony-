@@ -1,0 +1,62 @@
+{% extends 'base.html' %}
+{% block title %}Badges{% endblock %}
+{% block content %}
+<div class="container fade-in">
+  <h2 class="mb-4 text-center">🎖️ Your Badges</h2>
+  <p class="text-center text-muted">You’ve earned <strong>{{ earned_count }}</strong> badges so far!</p>
+
+  <!-- 📝 How to Earn Badges Section -->
+  <div class="alert alert-info text-center mb-4">
+    <h5>How do I earn badges?</h5>
+    <p class="mb-1">Badges are rewards for your activity in PCOS Harmony. Here’s how you can unlock them:</p>
+    <ul class="list-unstyled">
+      <li>✅ <strong>Logging Badges</strong>: Add your daily logs and cycle entries regularly.</li>
+      <li>✅ <strong>Community Badges</strong>: Share posts and comments in the community.</li>
+      <li>✅ <strong>Health Badges</strong>: Track symptoms and appointments consistently.</li>
+      <li>✅ <strong>Referral Badges</strong>: Invite friends to join PCOS Harmony.</li>
+    </ul>
+    <p class="mt-2 text-muted">Keep engaging with the app — the more you participate, the more badges you’ll unlock!</p>
+  </div>
+
+  {% if badges %}
+    <div class="row">
+      {% for badge in badges %}
+      <div class="col-md-4">
+        <div class="card badge-card mb-4 shadow-sm">
+          <div class="card-body text-center">
+            <i class="fa-solid {{ badge.icon }} fa-3x text-warning pulse-icon"></i>
+            <h5 class="mt-3">{{ badge.name }}</h5>
+            <p class="text-muted">{{ badge.description }}</p>
+            <small class="text-muted">Earned on {{ badge.earned_at|date:"M d, Y" }}</small>
+          </div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  {% else %}
+    <p class="text-center text-muted">No badges earned yet. Keep logging to unlock rewards!</p>
+  {% endif %}
+</div>
+
+<style>
+  .badge-card {
+    transition: transform 0.3s ease, box-shadow 0.3s ease;
+    border-radius: 12px;
+  }
+  .badge-card:hover {
+    transform: translateY(-6px) scale(1.02);
+    box-shadow: 0 8px 20px rgba(0,0,0,0.2);
+  }
+  .pulse-icon {
+    animation: pulseGlow 2s infinite;
+  }
+  @keyframes pulseGlow {
+    0% { text-shadow: 0 0 5px rgba(255,215,0,0.6); }
+    50% { text-shadow: 0 0 20px rgba(255,215,0,1); }
+    100% { text-shadow: 0 0 5px rgba(255,215,0,0.6); }
+  }
+</style>
+{% endblock %}
+
+
+

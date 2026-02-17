@@ -1,0 +1,220 @@
+{% extends 'demo.html' %}
+{% block title %}Login{% endblock %}
+
+{% block content %}
+<div class="card card-hover fade-in mx-auto" style="max-width: 760px;">
+  <div class="row g-0 align-items-stretch">
+    <!-- Decorative column (no form fields added here) -->
+    <div class="col-md-5 d-none d-md-flex align-items-center justify-content-center"
+         style="background: linear-gradient(135deg,#0d6efd,#6610f2); color:#fff; padding:2.25rem;">
+      <div class="text-center px-2">
+        <div style="width:64px;height:64px;border-radius:12px;background:#fff;display:grid;place-items:center;color:#0d6efd;margin:0 auto 1rem;">
+          <i class="fa-solid fa-heart-pulse fa-lg"></i>
+        </div>
+        <h4 class="mb-1">Welcome back</h4>
+        <p class="small-muted" style="color:rgba(255,255,255,0.92);">Sign in to continue tracking your logs and insights.</p>
+      </div>
+    </div>
+
+    <!-- Form column (renders only fields from the provided form) -->
+    <div class="col-md-7">
+      <div class="card-body p-4">
+        <div class="d-flex justify-content-between align-items-start mb-3">
+          <div>
+            <h4 class="mb-1">Sign in</h4>
+            <div class="small-muted">Enter your credentials to continue</div>
+          </div>
+          <div class="d-none d-md-block">
+            <a href="{% url 'register' %}" class="btn btn-outline-secondary btn-sm">Create account</a>
+          </div>
+        </div>
+
+        <!-- IMPORTANT: The template renders only the fields your form provides.
+             For consistent Bootstrap styling, set widget.attrs['class'] = 'form-control' (or 'form-select' etc.)
+             in your view before rendering the template. Example (view):
+               for name, field in form.fields.items():
+                   widget = field.widget
+                   widget.attrs.setdefault('id', f'id_{name}')
+                   widget.attrs.setdefault('class', 'form-control')
+        -->
+        <form id="loginForm" method="post" action="" class="needs-validation" novalidate aria-labelledby="loginHeading">
+          {% csrf_token %}
+          <h2 id="loginHeading" class="visually-hidden">Sign in</h2>
+
+          <div class="row g-3">
+            {% for field in form.visible_fields %}
+              <div class="col-12">
+                <label for="{{ field.id_for_label }}" class="form-label">
+                  {{ field.label }}
+                  {% if field.field.required %}<span class="text-danger" aria-hidden="true">*</span>{% endif %}
+                </label>
+
+                {# Render the widget exactly as provided by the form #}
+                {{ field }}
+
+                {% if field.help_text %}
+                  <div id="{{ field.id_for_label }}_help" class="form-text small-muted">{{ field.help_text }}</div>
+                {% endif %}
+
+                {% if field.errors %}
+                  <div class="invalid-feedback d-block" role="alert">
+                    {% for err in field.errors %}{{ err }}{% if not forloop.last %}<br>{% endif %}{% endfor %}
+                  </div>
+                {% endif %}
+              </div>
+            {% endfor %}
+          </div>
+
+          {% if form.non_field_errors %}
+            <div class="alert alert-danger mt-3" role="alert">
+              {% for err in form.non_field_errors %}{{ err }}{% if not forloop.last %}<br>{% endif %}{% endfor %}
+            </div>
+          {% endif %}
+
+          <div class="mt-4 d-grid">
+            <button id="loginBtn" type="submit" class="btn btn-primary btn-lg">
+              <i class="fa-solid fa-sign-in-alt me-1"></i> Login
+            </button>
+          </div>
+        </form>
+
+        <hr class="my-3">
+        <p class="text-center small-muted mb-0">
+          Don’t have an account? <a href="{% url 'register' %}">Register</a>
+        </p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Client-side enhancements (operate only on fields that exist) -->
+<script>
+(function () {
+  'use strict';
+  const form = document.getElementById('loginForm');
+  if (!form) return;
+
+  // Find password input if present
+  const pwd = form.querySelector('input[type="password"]');
+  const usernameField = form.querySelector('input[type="text"], input[type="email"], input[name$="username"], input[name$="email"]');
+  const submitBtn = document.getElementById('loginBtn');
+
+  // Add password strength meter and toggle only if a password field exists
+  if (pwd) {
+    // Create strength meter
+    const meter = document.createElement('div');
+    meter.className = 'password-meter mt-2';
+    meter.style.height = '8px';
+    meter.style.background = '#e9ecef';
+    meter.style.borderRadius = '6px';
+    meter.innerHTML = '<i id="pwdBar" style="display:block;height:100%;width:0%;background:linear-gradient(90deg,#ff6b6b,#0d6efd);transition:width .28s;"></i>';
+    pwd.insertAdjacentElement('afterend', meter);
+
+    // Create toggle button
+    const toggle = document.createElement('button');
+    toggle.type = 'button';
+    toggle.className = 'btn btn-outline-secondary btn-sm ms-2';
+    toggle.setAttribute('aria-label', 'Show or hide password');
+    toggle.innerHTML = '<i class="fa-solid fa-eye"></i>';
+    pwd.insertAdjacentElement('afterend', toggle);
+
+    // Toggle behavior
+    toggle.addEventListener('click', () => {
+      const isPwd = pwd.type === 'password';
+      pwd.type = isPwd ? 'text' : 'password';
+      toggle.innerHTML = isPwd ? '<i class="fa-solid fa-eye-slash"></i>' : '<i class="fa-solid fa-eye"></i>';
+    });
+
+    // Strength scoring
+    const bar = document.getElementById('pwdBar');
+    function scorePassword(s) {
+      let score = 0;
+      if (!s) return 0;
+      if (s.length >= 8) score += 30;
+      if (/[A-Z]/.test(s)) score += 20;
+      if (/[0-9]/.test(s)) score += 20;
+      if (/[^A-Za-z0-9]/.test(s)) score += 20;
+      if (s.length >= 12) score += 10;
+      return Math.min(100, score);
+    }
+    pwd.addEventListener('input', () => {
+      const s = scorePassword(pwd.value);
+      if (bar) {
+        bar.style.width = s + '%';
+        if (s < 40) bar.style.background = 'linear-gradient(90deg,#ff6b6b,#ff9a9e)';
+        else if (s < 70) bar.style.background = 'linear-gradient(90deg,#ffd166,#ffb86b)';
+        else bar.style.background = 'linear-gradient(90deg,#8be9a8,#0d6efd)';
+      }
+    });
+  }
+
+  // Remember username locally (optional): only if a username/email field exists
+  try {
+    const rememberKey = 'pcos_remember_username_v1';
+    const remembered = localStorage.getItem(rememberKey);
+    if (remembered && usernameField && !usernameField.value) usernameField.value = remembered;
+
+    form.addEventListener('submit', function (e) {
+      // HTML5 validation UX
+      if (!form.checkValidity()) {
+        e.preventDefault();
+        e.stopPropagation();
+        form.classList.add('was-validated');
+        const firstInvalid = form.querySelector(':invalid');
+        if (firstInvalid) firstInvalid.focus();
+        return;
+      }
+
+      // Save username if present and user checked a remember checkbox (if your form has one)
+      const rememberCheckbox = form.querySelector('input[type="checkbox"][name$="remember"], input[name="remember"]');
+      if (usernameField && rememberCheckbox && rememberCheckbox.checked) {
+        try { localStorage.setItem(rememberKey, usernameField.value); } catch (err) {}
+      } else {
+        try { localStorage.removeItem(rememberKey); } catch (err) {}
+      }
+
+      // Submit UX: animated loading state
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin me-1"></i> Signing in...';
+        submitBtn.classList.add('animate__animated', 'animate__pulse');
+      }
+      // allow normal POST (CSRF token included)
+    }, false);
+  } catch (err) {
+    // ignore storage errors
+  }
+
+  // Keyboard shortcuts: Ctrl+L focuses username, Enter submits
+  window.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'l') {
+      if (usernameField) { e.preventDefault(); usernameField.focus(); }
+    }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+      if (pwd) { e.preventDefault(); pwd.focus(); }
+    }
+  });
+
+  // Focus first input for accessibility
+  (function focusFirst() {
+    const first = form.querySelector('input, select, textarea, button');
+    if (first) first.focus();
+  })();
+
+})();
+</script>
+
+<style>
+/* Polished micro-interactions */
+.card-hover { transition: transform .28s cubic-bezier(.2,.9,.3,1), box-shadow .28s; }
+.card-hover:hover { transform: translateY(-8px); box-shadow: 0 22px 48px rgba(2,6,23,0.12); }
+.fade-in { animation: fadeInUp .6s ease both; }
+@keyframes fadeInUp { from { opacity:0; transform: translateY(12px); } to { opacity:1; transform: translateY(0); } }
+.password-meter { transition: opacity .22s ease; }
+</style>
+{% endblock %}
+
+
+
+
+

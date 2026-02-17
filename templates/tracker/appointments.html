@@ -1,0 +1,369 @@
+{% extends 'base.html' %}
+{% block title %}Appointments{% endblock %}
+
+{% block content %}
+<div class="container fade-in py-4">
+  <h2 class="mb-3 text-center display-6">📅 Your Appointments</h2>
+
+  <!-- Info / How appointments work -->
+  <div class="alert alert-info text-center mb-4">
+    <strong>How appointments work</strong>
+    <p class="mb-0">Add appointments with your care team, track status, and get reminders. Use the form below to schedule a new appointment — it will appear in your list and can be edited or cancelled.</p>
+  </div>
+
+  <div class="row g-4">
+    <!-- Left: Appointment Form + Quick Actions -->
+    <div class="col-lg-5">
+      <div class="card shadow-sm mb-4 card-hover">
+        <div class="card-body">
+          <h5 class="card-title">Schedule an Appointment</h5>
+
+          <form method="post" id="appointmentForm" novalidate>
+            {% csrf_token %}
+            <!-- Keep Django form rendering but wrap for nicer layout -->
+            <div class="mb-3">
+              <label class="form-label">Doctor name</label>
+              <input type="text" name="doctor_name" class="form-control" placeholder="e.g., Dr. Aisha Khan" required>
+            </div>
+
+            <div class="mb-3">
+              <label class="form-label">Type</label>
+              <select name="appointment_type" class="form-select">
+                <option value="In-person">In-person</option>
+                <option value="Telehealth">Telehealth</option>
+                <option value="Phone">Phone</option>
+              </select>
+            </div>
+
+            <div class="row g-2 mb-3">
+              <div class="col-7">
+                <label class="form-label">Date</label>
+                <input type="date" name="scheduled_date" id="apptDate" class="form-control" required>
+              </div>
+              <div class="col-5">
+                <label class="form-label">Time</label>
+                <input type="time" name="scheduled_time" id="apptTime" class="form-control" required>
+              </div>
+            </div>
+
+            <div class="mb-3">
+              <label class="form-label">Notes (optional)</label>
+              <textarea name="notes" class="form-control" rows="3" placeholder="Add reason, symptoms, or questions"></textarea>
+            </div>
+
+            <div class="d-flex gap-2 justify-content-between align-items-center">
+              <button type="submit" class="btn btn-primary btn-lg">
+                <i class="fa-solid fa-calendar-plus me-2"></i> Add Appointment
+              </button>
+
+              <div class="btn-group" role="group" aria-label="quick actions">
+                <button type="button" class="btn btn-outline-secondary" id="quickToday">
+                  Today
+                </button>
+                <button type="button" class="btn btn-outline-secondary" id="quickWeek">
+                  +1 Week
+                </button>
+              </div>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <!-- Upcoming summary -->
+      <div class="card shadow-sm mb-4">
+        <div class="card-body d-flex justify-content-between align-items-center">
+          <div>
+            <h6 class="mb-0">Upcoming</h6>
+            <small class="text-muted">Next 30 days</small>
+          </div>
+          <div class="text-end">
+            <h4 class="mb-0">{{ appointments|length }}</h4>
+            <small class="text-muted">appointments</small>
+          </div>
+        </div>
+      </div>
+
+      <!-- Reminder toggle -->
+      <div class="card shadow-sm">
+        <div class="card-body d-flex justify-content-between align-items-center">
+          <div>
+            <h6 class="mb-0">Reminders</h6>
+            <small class="text-muted">Get a reminder 24 hours before</small>
+          </div>
+          <div>
+            <div class="form-check form-switch">
+              <input class="form-check-input" type="checkbox" id="reminderToggle" checked>
+              <label class="form-check-label" for="reminderToggle"></label>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right: Featured Doctors + Appointments List -->
+    <div class="col-lg-7">
+      <!-- Featured Doctors -->
+      <div class="mb-4">
+        <h5 class="mb-3">Featured Doctors</h5>
+        <div class="row g-3">
+          <div class="col-sm-6 col-md-3">
+            <div class="card doctor-card h-100 border-success">
+              <div class="card-body text-center">
+                <div class="doctor-avatar mb-2">AK</div>
+                <h6 class="card-title mb-1">Dr. Aisha Khan</h6>
+                <p class="text-muted small mb-0">Gynecologist</p>
+              </div>
+            </div>
+          </div>
+          <div class="col-sm-6 col-md-3">
+            <div class="card doctor-card h-100 border-info">
+              <div class="card-body text-center">
+                <div class="doctor-avatar mb-2">RM</div>
+                <h6 class="card-title mb-1">Dr. Rahul Menon</h6>
+                <p class="text-muted small mb-0">Endocrinologist</p>
+              </div>
+            </div>
+          </div>
+          <div class="col-sm-6 col-md-3">
+            <div class="card doctor-card h-100 border-warning">
+              <div class="card-body text-center">
+                <div class="doctor-avatar mb-2">ET</div>
+                <h6 class="card-title mb-1">Dr. Emily Thomas</h6>
+                <p class="text-muted small mb-0">Nutritionist</p>
+              </div>
+            </div>
+          </div>
+          <div class="col-sm-6 col-md-3">
+            <div class="card doctor-card h-100 border-primary">
+              <div class="card-body text-center">
+                <div class="doctor-avatar mb-2">AP</div>
+                <h6 class="card-title mb-1">Dr. Arjun Patel</h6>
+                <p class="text-muted small mb-0">Psychologist</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Appointments list -->
+      <div class="card shadow-sm card-hover">
+        <div class="card-body">
+          <div class="d-flex justify-content-between align-items-center mb-3">
+            <h5 class="mb-0">Scheduled Appointments</h5>
+            <div class="input-group input-group-sm w-50">
+              <input type="text" id="apptSearch" class="form-control" placeholder="Search doctor or notes...">
+              <button class="btn btn-outline-secondary" id="clearSearchBtn" type="button">Clear</button>
+            </div>
+          </div>
+
+          {% if appointments %}
+            <div class="table-responsive">
+              <table class="table align-middle mb-0" id="appointmentsTable">
+                <thead>
+                  <tr>
+                    <th>Doctor</th>
+                    <th>When</th>
+                    <th>Type</th>
+                    <th>Status</th>
+                    <th>Notes</th>
+                    <th class="text-end">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {% for appt in appointments %}
+                  <tr class="appointment-row" data-appt-id="{{ appt.id }}">
+                    <td class="align-middle">
+                      <strong>{{ appt.doctor_name }}</strong>
+                      <div class="text-muted small">{{ appt.doctor_specialty|default:"General" }}</div>
+                    </td>
+                    <td class="align-middle">
+                      {{ appt.scheduled_time|date:"M d, Y" }} <br>
+                      <small class="text-muted">{{ appt.scheduled_time|date:"H:i" }}</small>
+                    </td>
+                    <td class="align-middle">{{ appt.appointment_type|default:"In-person" }}</td>
+                    <td class="align-middle">
+                      {% if appt.status == "Confirmed" %}
+                        <span class="badge bg-success">Confirmed</span>
+                      {% elif appt.status == "Cancelled" %}
+                        <span class="badge bg-danger">Cancelled</span>
+                      {% else %}
+                        <span class="badge bg-secondary">{{ appt.status }}</span>
+                      {% endif %}
+                    </td>
+                    <td class="align-middle small">{{ appt.notes|truncatechars:60 }}</td>
+                    <td class="align-middle text-end">
+                      <div class="btn-group" role="group">
+                        <button class="btn btn-sm btn-outline-primary view-appt" data-bs-toggle="modal" data-bs-target="#viewModal" data-id="{{ appt.id }}">View</button>
+
+                          {% csrf_token %}
+
+                        </form>
+                      </div>
+                    </td>
+                  </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          {% else %}
+            <p class="text-center text-muted mb-0">No appointments scheduled yet. Use the form to add one.</p>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- View Appointment Modal -->
+<div class="modal fade" id="viewModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content shadow-sm">
+      <div class="modal-header">
+        <h5 class="modal-title">Appointment details</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body" id="viewModalBody">
+        <!-- Filled by JS -->
+        <div class="text-center py-4">
+          <div class="spinner-border text-primary" role="status" id="modalSpinner"></div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+        <button class="btn btn-primary" id="modalEditBtn">Edit</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Styles -->
+<style>
+  .fade-in { animation: fadeInUp 0.8s ease; }
+  @keyframes fadeInUp { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+
+  .card-hover { transition: transform .25s ease, box-shadow .25s ease; border-radius: 12px; }
+  .card-hover:hover { transform: translateY(-6px); box-shadow: 0 18px 40px rgba(0,0,0,0.06); }
+
+  .doctor-card { border-radius: 10px; transition: transform .2s ease; }
+  .doctor-card:hover { transform: translateY(-6px); box-shadow: 0 10px 30px rgba(0,0,0,0.06); }
+  .doctor-avatar {
+    width: 56px; height: 56px; border-radius: 50%;
+    display: inline-flex; align-items: center; justify-content: center;
+    background: linear-gradient(135deg,#6c63ff,#00c9a7); color: #fff; font-weight: 700; margin: 0 auto;
+  }
+
+  .appointment-row { transition: background .18s ease; }
+  .appointment-row:hover { background: rgba(0,0,0,0.02); }
+
+  /* small responsive tweaks */
+  @media (max-width: 768px) {
+    .doctor-avatar { width: 48px; height: 48px; }
+    .card .btn-lg { width: 100%; }
+  }
+</style>
+
+<!-- Scripts: small UX enhancements, search, quick date buttons, modal population -->
+<script>
+  document.addEventListener('DOMContentLoaded', function () {
+    // Quick date buttons
+    const todayBtn = document.getElementById('quickToday');
+    const weekBtn = document.getElementById('quickWeek');
+    const dateInput = document.getElementById('apptDate');
+
+    function setDateOffset(days) {
+      const d = new Date();
+      d.setDate(d.getDate() + days);
+      const iso = d.toISOString().split('T')[0];
+      dateInput.value = iso;
+    }
+
+    todayBtn.addEventListener('click', () => setDateOffset(0));
+    weekBtn.addEventListener('click', () => setDateOffset(7));
+
+    // Search appointments
+    const apptSearch = document.getElementById('apptSearch');
+    const clearSearchBtn = document.getElementById('clearSearchBtn');
+    const rows = document.querySelectorAll('#appointmentsTable tbody tr');
+
+    if (apptSearch) {
+      apptSearch.addEventListener('input', () => {
+        const q = apptSearch.value.trim().toLowerCase();
+        rows.forEach(r => {
+          const text = r.innerText.toLowerCase();
+          r.style.display = text.includes(q) ? '' : 'none';
+        });
+      });
+    }
+    clearSearchBtn.addEventListener('click', () => {
+      apptSearch.value = '';
+      rows.forEach(r => r.style.display = '');
+    });
+
+    // Reminder toggle persists in localStorage
+    const reminderToggle = document.getElementById('reminderToggle');
+    const reminderKey = 'pcos_reminder_enabled';
+    if (localStorage.getItem(reminderKey) === 'false') {
+      reminderToggle.checked = false;
+    }
+    reminderToggle.addEventListener('change', () => {
+      localStorage.setItem(reminderKey, reminderToggle.checked ? 'true' : 'false');
+    });
+
+    // Modal: populate details when clicking "View"
+    document.querySelectorAll('.view-appt').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        const id = btn.getAttribute('data-id');
+        const modalBody = document.getElementById('viewModalBody');
+        const spinner = document.getElementById('modalSpinner');
+        modalBody.innerHTML = '<div class="text-center py-4"><div class="spinner-border text-primary" role="status"></div></div>';
+
+        // Try to find row data in DOM to avoid extra request
+        const row = document.querySelector(`.appointment-row[data-appt-id="${id}"]`);
+        if (row) {
+          const doctor = row.querySelector('td:nth-child(1) strong')?.innerText || '—';
+          const when = row.querySelector('td:nth-child(2)')?.innerText || '—';
+          const type = row.querySelector('td:nth-child(3)')?.innerText || '—';
+          const status = row.querySelector('td:nth-child(4) .badge')?.innerText || '—';
+          const notes = row.querySelector('td:nth-child(5)')?.innerText || '';
+
+          // small delay to show spinner effect
+          setTimeout(() => {
+            modalBody.innerHTML = `
+              <div class="mb-2"><strong>Doctor</strong><div>${doctor}</div></div>
+              <div class="mb-2"><strong>When</strong><div>${when}</div></div>
+              <div class="mb-2"><strong>Type</strong><div>${type}</div></div>
+              <div class="mb-2"><strong>Status</strong><div>${status}</div></div>
+              <div class="mb-2"><strong>Notes</strong><div class="text-muted small">${notes || 'No notes'}</div></div>
+            `;
+            document.getElementById('modalEditBtn').setAttribute('data-id', id);
+          }, 350);
+        } else {
+          // fallback: show message
+          setTimeout(() => {
+            modalBody.innerHTML = '<p class="text-center text-muted">Details not available.</p>';
+          }, 350);
+        }
+      });
+    });
+
+    // Edit button in modal navigates to edit page (or opens edit UI)
+    document.getElementById('modalEditBtn').addEventListener('click', function () {
+      const id = this.getAttribute('data-id');
+      if (id) {
+        // navigate to edit page (adjust URL name as needed)
+        window.location.href = `/pcos/appointments/edit/${id}/`;
+      }
+    });
+
+    // Form submit UX: disable button to prevent double submit
+    const apptForm = document.getElementById('appointmentForm');
+    apptForm.addEventListener('submit', function (e) {
+      const submitBtn = this.querySelector('button[type="submit"]');
+      submitBtn.disabled = true;
+      submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-2" role="status"></span>Saving...';
+    });
+  });
+</script>
+{% endblock %}
+
+

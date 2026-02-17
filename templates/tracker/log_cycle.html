@@ -1,0 +1,614 @@
+{% extends 'base.html' %}
+{% block title %}Cycle Log{% endblock %}
+
+{% block content %}
+<!-- Cycle Log page — theme-aware, includes browser tab metadata handling -->
+<link href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css" rel="stylesheet">
+<link href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css" rel="stylesheet">
+
+<style>
+  :root[data-bs-theme="light"] {
+    --panel-bg: #ffffff;
+    --muted: #6b7280;
+    --card-shadow: 0 12px 36px rgba(2,6,23,0.06);
+    --accent: #0d6efd;
+  }
+  :root[data-bs-theme="dark"] {
+    --panel-bg: #0f1724;
+    --muted: #9aa4b2;
+    --card-shadow: 0 12px 36px rgba(0,0,0,0.6);
+    --accent: #4f8cff;
+  }
+
+  .card-cycle {
+    background: var(--panel-bg);
+    border-radius: 12px;
+    box-shadow: var(--card-shadow);
+    border: 1px solid rgba(15,23,42,0.04);
+    overflow: hidden;
+  }
+
+  .form-control, .form-select, .flatpickr-input {
+    background: transparent;
+    color: inherit;
+    border-radius: 10px;
+    border: 1px solid rgba(15,23,42,0.06);
+    padding: .75rem;
+  }
+
+  .panel-right {
+    background: linear-gradient(180deg, rgba(13,110,253,0.02), rgba(6,182,212,0.01));
+    border-left: 1px dashed rgba(15,23,42,0.03);
+    padding: 1.25rem;
+    min-height: 520px;
+  }
+
+  .canvas-wrap { background: var(--panel-bg); padding: .75rem; border-radius: 8px; border:1px solid rgba(15,23,42,0.03); }
+
+  .small-muted { color: var(--muted); font-size: .9rem; }
+
+  .meta-box { background: rgba(255,255,255,0.92); border-radius: 8px; padding: .6rem; border: 1px solid rgba(15,23,42,0.04); font-size: .9rem; margin-bottom: .75rem; }
+  :root[data-bs-theme="dark"] .meta-box { background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.04); }
+
+  .entry-card { background: linear-gradient(180deg, rgba(255,255,255,0.98), rgba(250,250,252,0.98)); border-radius: 10px; padding: .9rem; border: 1px solid rgba(15,23,42,0.04); }
+  :root[data-bs-theme="dark"] .entry-card { background: linear-gradient(180deg, rgba(20,24,28,0.6), rgba(12,14,18,0.6)); border: 1px solid rgba(255,255,255,0.04); }
+
+  @keyframes fadeInUp { from { opacity: 0; transform: translateY(12px);} to { opacity: 1; transform: translateY(0);} }
+  .fade-in { animation: fadeInUp .6s ease both; }
+</style>
+
+<div class="container py-4">
+  <h2 class="text-center mb-4" style="font-weight:700; background:linear-gradient(90deg,#007bff,#28a745); -webkit-background-clip:text; -webkit-text-fill-color:transparent;">Cycle Log</h2>
+
+  <div class="card card-cycle fade-in">
+    <div class="card-header d-flex align-items-center justify-content-between">
+      <div class="d-flex align-items-center gap-3">
+        <i class="fa-solid fa-calendar-plus fa-lg"></i>
+        <div>
+          <div class="h5 mb-0">Add Cycle Entry</div>
+          <div class="small text-white-50">Start date, end date, flow, notes — live preview & chart</div>
+        </div>
+      </div>
+
+      <div class="d-flex gap-2 align-items-center">
+        <div class="small text-white-50">Autosave</div>
+        <button id="helpBtn" class="btn btn-sm btn-outline-light" data-bs-toggle="popover" data-bs-placement="bottom" data-bs-html="true" title="Quick tips" data-bs-content="<ul class='mb-0'><li>Fill Start/End dates</li><li>Select flow intensity</li><li>Preview before saving</li></ul>">Tips</button>
+      </div>
+    </div>
+
+    <div class="card-body">
+      <div class="layout-grid" style="display:grid; gap:1rem; grid-template-columns: 1fr 420px;">
+        <!-- LEFT: Form -->
+        <section style="padding:1.25rem;" aria-labelledby="formHeading">
+          <h3 id="formHeading" class="h6 mb-3">New Entry</h3>
+
+          <form id="cycleForm" method="post" class="needs-validation" novalidate>
+            {% csrf_token %}
+
+            <div class="mb-3">
+              <label class="form-label small-muted">Start Date <span class="text-danger">*</span></label>
+              <div class="input-group">
+                <span class="input-icon bg-white border-end"><i class="fa-solid fa-calendar-day"></i></span>
+                <input id="start_date" name="start_date" type="text" class="form-control flatpickr-input" placeholder="YYYY-MM-DD" required>
+              </div>
+              <div class="invalid-feedback">Start date is required.</div>
+            </div>
+
+            <div class="mb-3">
+              <label class="form-label small-muted">End Date</label>
+              <div class="input-group">
+                <span class="input-icon bg-white border-end"><i class="fa-solid fa-calendar-check"></i></span>
+                <input id="end_date" name="end_date" type="text" class="form-control flatpickr-input" placeholder="YYYY-MM-DD">
+              </div>
+              <div class="form-text small-muted">Optional — leave empty if ongoing.</div>
+            </div>
+
+            <div class="mb-3">
+              <label class="form-label small-muted">Flow</label>
+              <div class="input-group">
+                <span class="input-icon bg-white border-end"><i class="fa-solid fa-droplet"></i></span>
+                <select id="flow" name="flow" class="form-select" required>
+                  <option value="">Choose flow intensity</option>
+                  <option value="none">None</option>
+                  <option value="light">Light</option>
+                  <option value="medium">Medium</option>
+                  <option value="heavy">Heavy</option>
+                </select>
+              </div>
+              <div class="invalid-feedback">Please select a flow intensity.</div>
+            </div>
+
+            <div class="mb-3">
+              <label class="form-label small-muted">Notes</label>
+              <div class="input-group">
+                <span class="input-icon bg-white border-end"><i class="fa-solid fa-note-sticky"></i></span>
+                <textarea id="notes" name="notes" class="form-control" rows="4" placeholder="Add notes, symptoms, or context"></textarea>
+              </div>
+              <div class="form-text small-muted">Optional — e.g., spotting, cramps, mood.</div>
+            </div>
+
+            <input type="hidden" id="length" name="length" value="">
+
+            <div class="d-flex gap-2 align-items-center mt-3">
+              <button id="saveBtn" type="submit" class="btn btn-primary btn-lg">
+                <i class="fa-solid fa-check me-2"></i> Save
+              </button>
+
+              <button id="previewBtn" type="button" class="btn btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#previewModal">
+                <i class="fa-solid fa-eye me-1"></i> Preview
+              </button>
+
+              <button id="clearBtn" type="button" class="btn btn-outline-danger ms-auto">Clear Draft</button>
+            </div>
+
+            <div class="mt-3">
+              <div class="progress" style="height:8px;">
+                <div id="formProgress" class="progress-bar bg-primary" role="progressbar" style="width:0%"></div>
+              </div>
+              <div class="form-text small-muted mt-1">Draft autosaves locally every 5 seconds. Keyboard: <kbd>Ctrl</kbd>+<kbd>S</kbd> save, <kbd>Ctrl</kbd>+<kbd>P</kbd> preview.</div>
+            </div>
+          </form>
+
+          <div class="filter-row mt-4">
+            <div class="d-flex gap-2 flex-wrap">
+              <button class="btn btn-outline-primary btn-sm recent-filter" data-filter="all">All</button>
+              <button class="btn btn-outline-success btn-sm recent-filter" data-filter="light">Light</button>
+              <button class="btn btn-outline-warning btn-sm recent-filter" data-filter="medium">Medium</button>
+              <button class="btn btn-outline-danger btn-sm recent-filter" data-filter="heavy">Heavy</button>
+            </div>
+          </div>
+
+          <div id="recentList" class="recent-list" aria-live="polite"></div>
+        </section>
+
+        <!-- RIGHT: Chart & metadata -->
+        <aside class="panel-right" aria-labelledby="chartHeading">
+          <h3 id="chartHeading" class="h6 mb-3">Cycle Chart & Context</h3>
+
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <div class="small-muted">Recent entries (local preview)</div>
+            <div class="d-flex gap-2">
+              <button id="refreshChartBtn" class="btn btn-sm btn-outline-secondary" title="Refresh chart"><i class="fa-solid fa-arrows-rotate"></i></button>
+              <button id="exportChartBtn" class="btn btn-sm btn-outline-secondary" title="Export PNG"><i class="fa-solid fa-download"></i></button>
+            </div>
+          </div>
+
+          <div class="canvas-wrap mb-3">
+            <canvas id="cycleChart" height="320" aria-label="Cycle length and flow chart"></canvas>
+          </div>
+
+          <div id="quickStats" class="small-muted mb-3">No entries yet.</div>
+
+          <div class="meta-box" id="tabMetaBox" aria-live="polite">
+            <div class="fw-semibold mb-1">Browser Context</div>
+            <div id="tabMetaContent" class="small-muted">No browser tab metadata available.</div>
+            <div class="mt-2">
+              <button id="copyTabInfo" class="btn btn-sm btn-outline-secondary">Copy Tab Info</button>
+            </div>
+          </div>
+
+          <div class="small-muted">This panel shows your active browser tab metadata (read-only).</div>
+        </aside>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Preview Modal -->
+<div class="modal fade" id="previewModal" tabindex="-1" aria-labelledby="previewModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header bg-light">
+        <h5 class="modal-title" id="previewModalLabel"><i class="fa-solid fa-eye me-2"></i> Entry Preview</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <div id="previewContent" class="container-fluid"></div>
+      </div>
+      <div class="modal-footer">
+        <button id="editBtn" type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Edit</button>
+        <button id="confirmSaveBtn" type="button" class="btn btn-primary">Confirm & Save</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="position-fixed bottom-0 end-0 p-3" style="z-index:1200;">
+  <div id="saveToast" class="toast align-items-center text-bg-success border-0" role="alert" aria-live="assertive" aria-atomic="true">
+    <div class="d-flex">
+      <div class="toast-body">Saved locally.</div>
+      <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
+    </div>
+  </div>
+</div>
+
+<!-- Libraries -->
+<script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-zoom@2.0.1/dist/chartjs-plugin-zoom.min.js"></script>
+
+<!-- Safe edge_all_open_tabs handling: the environment may inject this variable -->
+<script>
+/* Example the environment may provide:
+   edge_all_open_tabs = [
+     {"pageTitle":"<WebsiteContent_...>Cycle Log</WebsiteContent_...>","pageUrl":"<WebsiteContent_...>http://127.0.0.1/pcos/log-cycle</WebsiteContent_...>","tabId":1962231559,"isCurrent":true}
+   ];
+*/
+(function () {
+  // Safe sanitizer
+  function sanitizeText(s) {
+    if (!s) return '';
+    // strip tags like <WebsiteContent_...>
+    return String(s).replace(/<[^>]*>/g, '').trim();
+  }
+  function escapeHtml(unsafe) {
+    if (unsafe === null || unsafe === undefined) return '';
+    return String(unsafe)
+      .replaceAll('&', '&amp;')
+      .replaceAll('<', '&lt;')
+      .replaceAll('>', '&gt;')
+      .replaceAll('"', '&quot;')
+      .replaceAll("'", '&#039;');
+  }
+
+  // Render tab metadata if available
+  document.addEventListener('DOMContentLoaded', () => {
+    try {
+      const tabs = (typeof edge_all_open_tabs !== 'undefined' && Array.isArray(edge_all_open_tabs)) ? edge_all_open_tabs : null;
+      const container = document.getElementById('tabMetaContent');
+      if (!tabs || tabs.length === 0) {
+        container.textContent = 'No browser tab metadata available.';
+        return;
+      }
+      const current = tabs.filter(t => t.isCurrent);
+      const list = current.length ? current : tabs.slice(0,1);
+      const parts = list.map(t => {
+        const title = sanitizeText(t.pageTitle || t.title || '');
+        const url = sanitizeText(t.pageUrl || t.url || '');
+        return `<div><strong>Title:</strong> ${escapeHtml(title || '—')}</div>
+                <div><strong>URL:</strong> ${escapeHtml(url || '—')}</div>
+                <div><strong>Tab ID:</strong> ${escapeHtml(String(t.tabId || '—'))}</div>`;
+      });
+      container.innerHTML = parts.join('<hr style="margin:8px 0">');
+
+      // Copy button
+      document.getElementById('copyTabInfo').addEventListener('click', () => {
+        const t = (current.length ? current[0] : tabs[0]);
+        const title = sanitizeText(t.pageTitle || '');
+        const url = sanitizeText(t.pageUrl || '');
+        const text = `Tab: ${title}\nURL: ${url}\nTabId: ${t.tabId || ''}`;
+        navigator.clipboard?.writeText(text).then(() => showToast('Tab info copied', 'success')).catch(() => showToast('Copy failed', 'danger'));
+      });
+    } catch (err) {
+      console.warn('Tab metadata error', err);
+    }
+  });
+
+  // Toast helper
+  function showToast(message, type = 'primary') {
+    const toastEl = document.createElement('div');
+    toastEl.className = `toast align-items-center text-bg-${type} border-0 show`;
+    toastEl.setAttribute('role', 'alert');
+    toastEl.innerHTML = `<div class="d-flex"><div class="toast-body">${message}</div><button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button></div>`;
+    document.body.appendChild(toastEl);
+    setTimeout(() => toastEl.classList.remove('show'), 3000);
+    setTimeout(() => toastEl.remove(), 3600);
+  }
+})();
+</script>
+
+<!-- Main page logic -->
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  // Popovers
+  var popoverTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="popover"]'));
+  popoverTriggerList.map(function (el) { return new bootstrap.Popover(el); });
+
+  // Flatpickr
+  flatpickr(".flatpickr-input", {
+    dateFormat: "Y-m-d",
+    allowInput: true,
+    altInput: true,
+    altFormat: "F j, Y"
+  });
+});
+
+/* Core front-end logic */
+(function () {
+  'use strict';
+
+  const AUTO_SAVE_KEY = 'cycle_log_draft_v2';
+  const ENTRIES_KEY = 'cycle_log_entries_v2';
+  const form = document.getElementById('cycleForm');
+  const progressBar = document.getElementById('formProgress');
+  const toastEl = document.getElementById('saveToast');
+  const toast = new bootstrap.Toast(toastEl);
+
+  // Chart setup
+  const ctx = document.getElementById('cycleChart').getContext('2d');
+  const chart = new Chart(ctx, {
+    type: 'bar',
+    data: { labels: [], datasets: [] },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: { position: 'top', labels: { color: getComputedStyle(document.documentElement).getPropertyValue('--text') || '#000' } },
+        tooltip: { mode: 'index', intersect: false },
+        zoom: {
+          pan: { enabled: true, mode: 'x', modifierKey: 'ctrl' },
+          zoom: { wheel: { enabled: true }, pinch: { enabled: true }, mode: 'x' }
+        }
+      },
+      scales: {
+        x: { stacked: false, ticks: { color: getComputedStyle(document.documentElement).getPropertyValue('--text') } },
+        y: { beginAtZero: true, title: { display: true, text: 'Days / Flow' }, ticks: { color: getComputedStyle(document.documentElement).getPropertyValue('--text') } }
+      }
+    }
+  });
+
+  // Helpers
+  function gatherFormData() {
+    const data = {};
+    Array.from(form.elements).forEach(el => {
+      if (!el.name) return;
+      if (el.type === 'checkbox' || el.type === 'radio') {
+        if (el.checked) data[el.name] = el.value;
+      } else {
+        data[el.name] = el.value;
+      }
+    });
+    return data;
+  }
+
+  function computeLength(start, end) {
+    if (!start) return '';
+    const s = new Date(start);
+    const e = end ? new Date(end) : new Date();
+    if (isNaN(s) || isNaN(e)) return '';
+    const diff = Math.round((e - s) / (1000*60*60*24)) + 1;
+    return diff > 0 ? diff : '';
+  }
+
+  function updateLengthField() {
+    const start = document.getElementById('start_date').value;
+    const end = document.getElementById('end_date').value;
+    document.getElementById('length').value = computeLength(start, end);
+  }
+
+  function saveDraft() {
+    try {
+      updateLengthField();
+      const data = gatherFormData();
+      localStorage.setItem(AUTO_SAVE_KEY, JSON.stringify(data));
+      updateProgress();
+    } catch (e) { console.warn('Autosave failed', e); }
+  }
+
+  function restoreDraft() {
+    try {
+      const raw = localStorage.getItem(AUTO_SAVE_KEY);
+      if (!raw) return;
+      const draft = JSON.parse(raw);
+      Array.from(form.elements).forEach(el => {
+        if (!el.name) return;
+        if (draft[el.name] !== undefined) el.value = draft[el.name];
+      });
+      updateProgress();
+    } catch (e) { console.warn('Restore failed', e); }
+  }
+
+  function persistEntry(entry) {
+    const raw = localStorage.getItem(ENTRIES_KEY);
+    const arr = raw ? JSON.parse(raw) : [];
+    arr.unshift(entry);
+    localStorage.setItem(ENTRIES_KEY, JSON.stringify(arr.slice(0, 200)));
+  }
+
+  function escapeHtml(unsafe) {
+    if (unsafe === null || unsafe === undefined) return '';
+    return String(unsafe)
+      .replaceAll('&', '&amp;')
+      .replaceAll('<', '&lt;')
+      .replaceAll('>', '&gt;')
+      .replaceAll('"', '&quot;')
+      .replaceAll("'", '&#039;');
+  }
+
+  function renderRecentList(filter = 'all') {
+    const raw = localStorage.getItem(ENTRIES_KEY);
+    const container = document.getElementById('recentList');
+    container.innerHTML = '';
+    if (!raw) return;
+    const entries = JSON.parse(raw);
+    const filtered = entries.filter(e => {
+      if (filter === 'all') return true;
+      return (e.flow || '') === filter;
+    });
+    if (filtered.length === 0) {
+      container.innerHTML = '<div class="small-muted">No entries for this filter.</div>';
+      return;
+    }
+    filtered.slice(0, 12).forEach(e => {
+      const card = document.createElement('div');
+      card.className = 'entry-card';
+      card.innerHTML = `
+        <div class="d-flex justify-content-between align-items-start">
+          <div>
+            <div class="fw-semibold">${escapeHtml(e.start_date || '—')}</div>
+            <div class="small-muted">${escapeHtml(e.notes ? e.notes : 'No notes')}</div>
+          </div>
+          <div class="text-end">
+            <div class="badge ${e.flow === 'heavy' ? 'bg-danger' : e.flow === 'medium' ? 'bg-warning text-dark' : e.flow === 'light' ? 'bg-success' : 'bg-secondary'}">${escapeHtml(e.flow || '—')}</div>
+            <div class="small-muted mt-1">${e.length ? escapeHtml(e.length + ' days') : '—'}</div>
+          </div>
+        </div>
+      `;
+      container.appendChild(card);
+    });
+    const first = container.firstElementChild;
+    if (first) first.classList.add('border', 'border-2', 'border-primary');
+  }
+
+  function refreshChart() {
+    const raw = localStorage.getItem(ENTRIES_KEY);
+    if (!raw) {
+      chart.data.labels = [];
+      chart.data.datasets = [];
+      chart.update();
+      document.getElementById('quickStats').innerText = 'No entries yet.';
+      return;
+    }
+    const entries = JSON.parse(raw).slice(0, 24).reverse();
+    const labels = entries.map(e => e.start_date || '');
+    const lengths = entries.map(e => Number(e.length || 0));
+    const flowMap = { none:0, light:1, medium:2, heavy:3 };
+    const flows = entries.map(e => flowMap[(e.flow||'').toLowerCase()] || 0);
+
+    chart.data.labels = labels;
+    chart.data.datasets = [
+      { type: 'line', label: 'Cycle Length (days)', data: lengths, borderColor: '#0d6efd', backgroundColor: 'rgba(13,110,253,0.08)', tension: 0.25, fill: true },
+      { type: 'bar', label: 'Flow Intensity', data: flows, backgroundColor: '#06b6d4', maxBarThickness: 18 }
+    ];
+    chart.options.scales = { y: { beginAtZero: true, title: { display: true, text: 'Days / Flow' } } };
+    chart.update();
+
+    const avg = lengths.filter(n=>n>0).length ? (lengths.reduce((a,b)=>a+b,0)/lengths.filter(n=>n>0).length).toFixed(1) : '—';
+    document.getElementById('quickStats').innerHTML = `Entries: <strong>${entries.length}</strong><br>Average length: <strong>${avg}</strong> days`;
+  }
+
+  function updateProgress() {
+    const data = gatherFormData();
+    const filled = Object.keys(data).filter(k => data[k]).length;
+    const total = Math.max(1, form.elements.length);
+    progressBar.style.width = Math.round((filled / total) * 100) + '%';
+  }
+
+  // Preview
+  document.getElementById('previewBtn').addEventListener('click', function () {
+    updateLengthField();
+    const preview = document.getElementById('previewContent');
+    preview.innerHTML = '';
+    const d = gatherFormData();
+    const rows = [
+      ['Start Date', d.start_date || '—'],
+      ['End Date', d.end_date || '—'],
+      ['Flow', d.flow || '—'],
+      ['Length (days)', d.length || '—'],
+      ['Notes', d.notes || '—']
+    ];
+    const container = document.createElement('div');
+    container.className = 'row g-2';
+    rows.forEach(r => {
+      const col = document.createElement('div');
+      col.className = 'col-12';
+      col.innerHTML = `<div class="small-muted">${escapeHtml(r[0])}</div><div class="fw-semibold">${escapeHtml(r[1])}</div>`;
+      container.appendChild(col);
+    });
+    preview.appendChild(container);
+  });
+
+  // Confirm save from preview
+  document.getElementById('confirmSaveBtn').addEventListener('click', function () {
+    const data = gatherFormData();
+    persistEntry(data);
+    refreshChart();
+    renderRecentList();
+    toastEl.querySelector('.toast-body').textContent = 'Saved locally.';
+    toast.show();
+    const modal = bootstrap.Modal.getInstance(document.getElementById('previewModal'));
+    if (modal) modal.hide();
+  });
+
+  // Form submit
+  form.addEventListener('submit', function (e) {
+    if (!form.checkValidity()) {
+      e.preventDefault();
+      e.stopPropagation();
+      form.classList.add('was-validated');
+      const firstInvalid = form.querySelector('.is-invalid, :invalid');
+      if (firstInvalid) firstInvalid.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
+    const data = gatherFormData();
+    persistEntry(data);
+    refreshChart();
+    renderRecentList();
+    // Let Django handle POST
+  }, false);
+
+  // Clear draft
+  document.getElementById('clearBtn').addEventListener('click', function () {
+    if (confirm('Clear local draft? This cannot be undone.')) {
+      localStorage.removeItem(AUTO_SAVE_KEY);
+      form.reset();
+      updateProgress();
+      toastEl.querySelector('.toast-body').textContent = 'Draft cleared.';
+      toast.show();
+    }
+  });
+
+  // Export chart
+  document.getElementById('exportChartBtn').addEventListener('click', function () {
+    try {
+      const url = chart.toBase64Image();
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'cycle-chart.png';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      toastEl.querySelector('.toast-body').textContent = 'Chart downloaded.';
+      toast.show();
+    } catch (err) { console.warn('Export failed', err); }
+  });
+
+  // Refresh chart
+  document.getElementById('refreshChartBtn').addEventListener('click', function () {
+    refreshChart();
+    toastEl.querySelector('.toast-body').textContent = 'Chart refreshed.';
+    toast.show();
+  });
+
+  // Recent filters
+  document.querySelectorAll('.recent-filter').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const filter = btn.getAttribute('data-filter') || 'all';
+      renderRecentList(filter);
+    });
+  });
+
+  // Keyboard shortcuts
+  window.addEventListener('keydown', function (e) {
+    if (e.ctrlKey && e.key.toLowerCase() === 's') {
+      e.preventDefault();
+      saveDraft();
+      toastEl.querySelector('.toast-body').textContent = 'Draft saved locally.';
+      toast.show();
+    }
+    if (e.ctrlKey && e.key.toLowerCase() === 'p') {
+      e.preventDefault();
+      document.getElementById('previewBtn').click();
+    }
+  });
+
+  // Autosave and restore
+  restoreDraft();
+  refreshChart();
+  renderRecentList();
+  setInterval(saveDraft, 5000);
+  form.addEventListener('input', updateProgress);
+  window.addEventListener('beforeunload', saveDraft);
+  updateProgress();
+
+})();
+</script>
+{% endblock %}
+
+
+
+
+
+
