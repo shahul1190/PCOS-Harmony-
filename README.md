@@ -32,7 +32,6 @@ Personal Health Assistant (PHA) — an AI module that provides personalized insi
 ## Installed Packages and Apps
 - Django
 - Django REST Framework
-- MySQL
 - Crispy Forms
 - Allauth
 - pcos_app
